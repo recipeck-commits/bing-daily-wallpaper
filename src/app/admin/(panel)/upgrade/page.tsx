@@ -30,6 +30,13 @@ function ago(iso: string) {
   return `${Math.round(s / 86400)} 天前`;
 }
 
+/** GitHub 的时间是 UTC，折成东八区再显示 */
+function cst(iso?: string, len = 16) {
+  const t = new Date(iso ?? "").getTime();
+  if (!Number.isFinite(t)) return "—";
+  return new Date(t + 8 * 3600 * 1000).toISOString().replace("T", " ").slice(0, len);
+}
+
 export default async function UpgradePage() {
   const me = await getCurrentUser();
   if (!me) redirect("/admin/login");
@@ -140,7 +147,7 @@ export default async function UpgradePage() {
                       <tr>
                         <td className="faint">提交时间</td>
                         <td>
-                          {info.head?.date ? info.head.date.replace("T", " ").slice(0, 19) : "—"}{" "}
+                          {info.head?.date ? cst(info.head.date, 19) : "—"}{" "}
                           <span className="faint">（{info.head?.date ? ago(info.head.date) : "—"}）</span>
                         </td>
                       </tr>
@@ -170,7 +177,7 @@ export default async function UpgradePage() {
                             <tr key={c.sha}>
                               <td className="mono tight">{c.short}</td>
                               <td>{c.message}</td>
-                              <td className="tight faint">{c.date.replace("T", " ").slice(5, 16)}</td>
+                              <td className="tight faint">{cst(c.date, 11)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -210,7 +217,7 @@ export default async function UpgradePage() {
                   </tr>
                   <tr>
                     <td className="faint">状态时间</td>
-                    <td className="faint">{st?.at ? `${st.at.replace("T", " ")}（${ago(st.at)}）` : "—"}</td>
+                    <td className="faint">{st?.at ? `${st.at.replace("T", " ").slice(0, 19)}（${ago(st.at)}）` : "—"}</td>
                   </tr>
                   {pending ? (
                     <tr>

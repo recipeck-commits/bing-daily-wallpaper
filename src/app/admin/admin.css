@@ -1281,3 +1281,12 @@ textarea:focus {
   color: var(--a-muted);
   font-size: 13px;
 }
+
+/* 后台里的等宽文本（提交号、仓库名、构建日志）保持原样大小写：
+   前台 globals.css 的 .mono 带 text-transform:uppercase，这里用更高特异性盖掉 */
+.adm .mono,
+.admpage .mono,
+.admpage pre {
+  text-transform: none;
+  letter-spacing: 0.04em;
+}

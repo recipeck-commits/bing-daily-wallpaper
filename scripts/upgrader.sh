@@ -22,9 +22,12 @@ TOKEN_FILE="$DATA/git-token"
 
 mkdir -p "$DATA"
 
-now() { date '+%Y-%m-%dT%H:%M:%S%:z' 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+# docker:cli 是 alpine，没装 tzdata，TZ=Asia/Shanghai 不生效（容器内是 UTC），
+# 所以时间统一用 UTC 秒数 +8 小时算，格式固定带 +08:00。
+cst() { date -u -d "@$(( $(date +%s) + 28800 ))" "$1"; }
+now() { cst '+%Y-%m-%dT%H:%M:%S+08:00'; }
 
-log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG"; }
+log() { printf '%s  %s\n' "$(cst '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG"; }
 
 # JSON 字符串里不能出现裸引号和反斜杠，统一剥掉并限长
 esc() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | cut -c1-800; }
