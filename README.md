@@ -30,12 +30,12 @@ npm run start
 
 | 项目 | 值 |
 | --- | --- |
-| 地址 | /admin |
-| 邮箱 | admin@local |
-| 密码 | 5n4qbwaaYkvRNB |
+| 地址 | `/admin` |
+| 邮箱 | `admin@local` |
+| 密码 | 不入库、不写文档：首次初始化时由 `node scripts/seed.mjs` 随机生成并打印在控制台 |
 | 角色 | OWNER（站长） |
 
-登录后请到「账号」页改密码；也可以在服务器上执行 `node scripts/seed.mjs --reset admin@local` 生成新的随机密码（会打印在控制台）。
+忘记密码就在服务器上执行 `node scripts/seed.mjs --reset admin@local`，会生成新的随机密码并打印。
 
 角色分三级：`EDITOR`（只能编辑壁纸与标签）< `ADMIN`（可同步、看日志、管密钥）< `OWNER`（可管用户、改站点设置、备份）。
 
