@@ -1,0 +1,36 @@
+services:
+  wallpaper:
+    build:
+      context: .
+      args:
+        # 由部署 / 升级脚本注入，后台「版本与升级」页用它对账 GitHub 最新提交
+        GIT_SHA: ${GIT_SHA:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    image: bing-wallpaper:1.0.0
+    container_name: bing-wallpaper
+    ports:
+      - "18090:3000"
+    environment:
+      - WALLPAPER_DATA_DIR=/app/data
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/app/data
+    restart: always
+
+  # 升级执行器（sidecar）：整个栈里唯一持有 docker.sock 的容器。
+  # 它只做一件事——后台写了 data/upgrade/request.json 就 git 拉 main 并重建 wallpaper。
+  # 后台容器本身碰不到 docker，最坏情况也只是能触发一次升级。
+  upgrader:
+    image: docker:27-cli
+    container_name: bing-upgrader
+    restart: always
+    environment:
+      - TZ=Asia/Shanghai
+      # 注意：必须把宿主机目录「原样同路径」挂进来，compose 算出的 bind 路径才和宿主机一致
+      - REPO_DIR=${REPO_DIR:-/vol2/1000/Docker/img}
+      - COMPOSE_PROJECT=${COMPOSE_PROJECT:-img}
+      - COMPOSE_SERVICE=${COMPOSE_SERVICE:-wallpaper}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${REPO_DIR:-/vol2/1000/Docker/img}:${REPO_DIR:-/vol2/1000/Docker/img}
+    command: ["/bin/sh", "${REPO_DIR:-/vol2/1000/Docker/img}/scripts/upgrader.sh"]

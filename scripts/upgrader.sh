@@ -1,0 +1,97 @@
+#!/bin/sh
+# 必应壁纸站 · 升级执行器（sidecar 容器里跑的循环）
+#
+# 触发方式：后台「版本与升级」页点『立即升级』→ Web 容器写 data/upgrade/request.json
+# 本脚本每 2 秒看一次，发现请求就：git 拉 main → docker compose 重建 wallpaper → 写状态。
+#
+# 为什么单独一个容器：重建镜像必须摸到 docker.sock，而 docker.sock 等价于宿主机 root。
+# 让它只待在这个一次性的执行器里，Web 容器碰不到 docker，被攻破最多也只能触发一次升级。
+set -u
+
+REPO_DIR="${REPO_DIR:-/vol2/1000/Docker/img}"
+PROJECT="${COMPOSE_PROJECT:-img}"
+SERVICE="${COMPOSE_SERVICE:-wallpaper}"
+SLUG="${REPO_SLUG:-recipeck-commits/bing-daily-wallpaper}"
+
+DATA="$REPO_DIR/data/upgrade"
+LOG="$DATA/upgrade.log"
+STATUS="$DATA/status.json"
+REQUEST="$DATA/request.json"
+HEARTBEAT="$DATA/heartbeat"
+TOKEN_FILE="$DATA/git-token"
+
+mkdir -p "$DATA"
+
+now() { date '+%Y-%m-%dT%H:%M:%S%:z' 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+
+log() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG"; }
+
+# JSON 字符串里不能出现裸引号和反斜杠，统一剥掉并限长
+esc() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | cut -c1-800; }
+
+# 写状态文件：state step message sha
+status() {
+  printf '{"state":"%s","step":"%s","message":"%s","sha":"%s","at":"%s"}\n' \
+    "$(esc "$1")" "$(esc "$2")" "$(esc "$3")" "$(esc "${4:-}")" "$(now)" >"$STATUS.tmp" \
+    && mv "$STATUS.tmp" "$STATUS"
+}
+
+finish() { # state step message sha
+  status "$@"
+  log "[$1] $3"
+  rm -f "$DATA/running.json"
+}
+
+tail40() { tail -n 40 "$LOG" | tr -d '"\\' | tr '\n' ' ' | cut -c1-800; }
+
+run_upgrade() {
+  local sha bt remote
+  cd "$REPO_DIR" || { finish failed "dir" "仓库目录不存在：$REPO_DIR"; return; }
+
+  log "==== 开始升级（项目 $PROJECT / 服务 $SERVICE）===="
+  status running "fetch" "正在从 GitHub 拉取 main…"
+
+  if [ -f "$TOKEN_FILE" ]; then
+    remote="https://x-access-token:$(tr -d '\r\n' <"$TOKEN_FILE")@github.com/${SLUG}.git"
+  else
+    remote="origin"
+  fi
+
+  if ! git -c safe.directory='*' fetch --prune "$remote" main >>"$LOG" 2>&1; then
+    finish failed "fetch" "git fetch 失败：$(tail40)"
+    return
+  fi
+  if ! git -c safe.directory='*' reset --hard FETCH_HEAD >>"$LOG" 2>&1; then
+    finish failed "reset" "git reset 失败：$(tail40)"
+    return
+  fi
+
+  sha=$(git -c safe.directory='*' rev-parse --short=7 HEAD)
+  bt=$(now)
+  log "新版本 $sha（$bt）"
+
+  status building "build" "新版本 $sha，正在构建镜像（约 2–4 分钟）" "$sha"
+  if ! GIT_SHA="$sha" BUILD_TIME="$bt" docker compose -p "$PROJECT" -f "$REPO_DIR/docker-compose.yml" \
+      up -d --build "$SERVICE" >>"$LOG" 2>&1; then
+    finish failed "build" "构建或启动失败：$(tail40)" "$sha"
+    return
+  fi
+
+  printf '%s %s\n' "$sha" "$bt" >"$DATA/last-ok"
+  finish done "ok" "已升级到 $sha，容器已重建" "$sha"
+}
+
+log "upgrader 启动：仓库 $REPO_DIR / 项目 $PROJECT / 服务 $SERVICE"
+status idle "idle" "空闲，等待后台点击升级"
+
+while true; do
+  touch "$HEARTBEAT"
+  if [ -f "$REQUEST" ]; then
+    mv "$REQUEST" "$DATA/running.json" 2>/dev/null && {
+      : >"$LOG"
+      log "收到升级请求：$(tr -d '\n' <"$DATA/running.json")"
+      run_upgrade
+    }
+  fi
+  sleep 2
+done

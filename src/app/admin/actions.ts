@@ -21,6 +21,16 @@ import {
   type Role,
 } from "@/lib/auth";
 import { processImage } from "../../../scripts/lib/imaging.mjs";
+import { appVersion } from "@/lib/version";
+import {
+  DEFAULT_GIT_REPO,
+  checkRemote,
+  pendingRequest,
+  readStatus,
+  readToken,
+  saveToken,
+  writeRequest,
+} from "@/lib/upgrade";
 
 /* ---------------- 小工具 ---------------- */
 
@@ -775,4 +785,58 @@ export async function deleteBackup(fd: FormData) {
   }
   revalidatePath("/admin/settings");
   redirect("/admin/settings");
+}
+
+/* ---------------- 远程升级 ---------------- */
+
+/** 升级页的两项配置：仓库 slug；令牌只落到 data/upgrade/git-token（600 权限），不进数据库 */
+export async function saveUpgradeSettings(fd: FormData) {
+  const user = await requireRole("OWNER");
+  const repo = s(fd, "git_repo").replace(/[^\w.\/-]/g, "") || DEFAULT_GIT_REPO;
+  setSettings({ git_repo: repo });
+
+  const token = s(fd, "git_token");
+  if (on(fd, "git_token_clear")) {
+    saveToken("");
+    audit(user, "UPGRADE_TOKEN_CLEAR", "system", repo, undefined, await ip());
+  } else if (token) {
+    saveToken(token);
+    audit(user, "UPGRADE_TOKEN_SET", "system", repo, { len: token.length }, await ip());
+  }
+
+  revalidatePath("/admin/upgrade");
+  await setFlash({ kind: "ok", title: "升级配置已保存", body: repo });
+  redirect("/admin/upgrade");
+}
+
+/** 点『立即升级』：只写一个请求文件，真正拉代码重建由 sidecar 做 */
+export async function requestUpgrade(_fd: FormData) {
+  const user = await requireRole("OWNER");
+
+  const st = readStatus();
+  if (st && (st.state === "running" || st.state === "building")) {
+    await setFlash({ kind: "err", title: "正在升级中", body: "等这一轮跑完再点", });
+    redirect("/admin/upgrade");
+  }
+  const pending = pendingRequest();
+  if (pending) {
+    await setFlash({ kind: "err", title: "已有排队的升级请求", body: `提交于 ${pending.at}，执行器会在 2 秒内取走` });
+    redirect("/admin/upgrade");
+  }
+
+  const settings = getSettings();
+  const repo = settings.git_repo || DEFAULT_GIT_REPO;
+  const ver = appVersion();
+  const info = await checkRemote(repo, ver.sha, readToken());
+  const target = info.ok ? (info.head?.sha ?? "") : "";
+
+  const id = writeRequest(user.email, target);
+  audit(user, "UPGRADE_REQUEST", "system", id, { repo, from: ver.sha, target }, await ip());
+  revalidatePath("/admin/upgrade");
+  await setFlash({
+    kind: "ok",
+    title: "升级已开始",
+    body: target ? `目标版本 ${target.slice(0, 7)}，构建期间本站会中断 1–3 分钟` : "构建期间本站会中断 1–3 分钟",
+  });
+  redirect("/admin/upgrade");
 }

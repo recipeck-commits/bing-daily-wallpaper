@@ -337,6 +337,44 @@ const done = all("SELECT ... WHERE started_at >= ?", `${today}T00:00:00`)[0]; //
 
 **注意**：老 URL 的缓存已经在用户浏览器里，**需要强制刷新一次**（Ctrl+F5 / 手机上下拉或清站点数据）；刷新后因为没有 `?v=` 的老地址不会再被请求，问题不会复发。
 
+## 二十一、远程升级：push 到 GitHub，后台点一下就上线（2026-12-26）
+
+**目标**：本地改完 → `git push` 到 GitHub `main` → 后台「版本与升级」页看到「落后 N 个提交」→ 点『立即升级』→ 线上自动 `git pull` + 重建镜像，不用再开电脑跑部署脚本。
+
+**架构（两个容器）**：
+
+| 容器 | 职责 | 权限 |
+| --- | --- | --- |
+| `bing-wallpaper` | 前台 + 后台，只负责「写升级请求 / 读状态」 | 不碰 docker，只有 `./data` |
+| `bing-upgrader` | 每 2 秒看一次 `data/upgrade/request.json`，有请求就 `git fetch main` → `git reset --hard` → `docker compose up -d --build wallpaper` | 唯一挂 `docker.sock` 的容器 |
+
+> 为什么拆开：重建镜像必须访问 docker，而 `docker.sock` 等价于宿主机 root。把它关在一个只读脚本、不对外提供任何端口的 sidecar 里，Web 容器即使被攻破也最多只能触发一次升级，拿不到主机权限。
+
+**触发协议**（都在 `data/upgrade/`，`data/` 不进仓库）：
+
+- `request.json`：后台点按钮时原子写入（含 id / 时间 / 操作者 / 目标 SHA），sidecar 取走后改名为 `running.json`；
+- `status.json`：`{state, step, message, sha, at}`，`state` 走 `idle → running → building → done/failed`，页面每 5 秒刷新读它；
+- `upgrade.log`：本轮 git + docker build 的完整输出（页面显示最后 40 行）；
+- `heartbeat`：sidecar 每 2 秒 touch 一次，超过 30 秒没动 ⇒ 页面顶部提示「执行器没有心跳」；
+- `git-token`：可选，仓库改私有后才需要，页面写入，权限 600。
+
+**版本号怎么来的**：`Dockerfile` 里 `ARG GIT_SHA / BUILD_TIME` → `ENV APP_GIT_SHA / APP_BUILD_TIME`，由升级脚本构建时 `GIT_SHA=$(git rev-parse --short=7 HEAD) docker compose up -d --build` 注入；后台读这两个环境变量（`src/lib/version.ts`）和 GitHub `commits?sha=main` 的结果比对，找到本机 SHA 在列表里的位置，前面那几条就是「可升级的提交」。
+
+**部署前提**：服务器目录（`/vol2/1000/Docker/img`）必须是 **git 仓库**，`data/` 和 `.env.local` 被 `.gitignore` 忽略所以升级不会动数据。首次把这个目录变成仓库：
+
+```bash
+cd /vol2/1000/Docker/img
+git init -b main
+git remote add origin https://github.com/recipeck-commits/bing-daily-wallpaper.git
+git fetch origin main && git reset --hard FETCH_HEAD
+```
+
+之后升级只需在后台点按钮。**注意**：`git reset --hard` 会覆盖服务器目录里任何本地改动（含以前 `robocopy` 同步上去的旧文件），所以以 GitHub 为唯一来源；`.env.local`、`data/`、`node_modules` 这些未跟踪的东西不受影响。
+
+**安全边界**：升级接口 `requireRole("OWNER")` + Next server action 的同源校验；执行器只会跑写死的命令序列，`request.json` 里的字段只用于展示、不参与命令拼接；仓库名输入按 `[\w.\/-]` 白名单过滤，令牌只落 `data/upgrade/git-token`（600），不进数据库、不进仓库。
+
+**已知代价**：重建镜像期间本站会中断 1–3 分钟（容器被 recreate），升级页在中断瞬间可能打不开，重连后状态和日志都在。
+
 ---
 
 壁纸版权归原作者所有，本项目仅做个人归档与非商业欣赏使用。数据来自 Bing 每日壁纸。

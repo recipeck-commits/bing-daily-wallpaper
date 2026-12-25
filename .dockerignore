@@ -1,0 +1,10 @@
+node_modules
+.next
+data
+*.log
+*.tsbuildinfo
+start.bat
+deploy-nas.ps1
+deploy-nas.bat
+.git
+README.md

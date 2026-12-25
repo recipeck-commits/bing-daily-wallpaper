@@ -20,6 +20,7 @@ export const ADMIN_PAGES: AdminPage[] = [
   { href: "/admin/api-keys", label: "API 密钥", min: "ADMIN", group: "运营" },
   { href: "/admin/users", label: "用户与角色", min: "OWNER", group: "系统" },
   { href: "/admin/settings", label: "站点设置", min: "OWNER", group: "系统" },
+  { href: "/admin/upgrade", label: "版本与升级", min: "OWNER", group: "系统" },
   { href: "/admin/account", label: "我的账号", min: "EDITOR", group: "系统" },
 ];
 
