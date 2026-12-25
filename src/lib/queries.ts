@@ -399,7 +399,7 @@ export function statsSummary(days = 30) {
 
 export function topWallpapers(limit = 10) {
   return all(
-    "SELECT id, date, title, title_zh, location, views, downloads, file_480 FROM wallpaper WHERE status = 'PUBLISHED' ORDER BY views DESC LIMIT ?",
+    "SELECT id, date, title, title_zh, location, views, downloads, file_480, updated_at FROM wallpaper WHERE status = 'PUBLISHED' ORDER BY views DESC LIMIT ?",
     limit,
   ).map((r) => ({
     id: String(r.id),
@@ -409,6 +409,7 @@ export function topWallpapers(limit = 10) {
     views: Number(r.views || 0),
     downloads: Number(r.downloads || 0),
     file480: r.file_480 ?? null,
+    updatedAt: r.updated_at ? String(r.updated_at) : null,
   }));
 }
 

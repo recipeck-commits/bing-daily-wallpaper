@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Wallpaper } from "@/lib/queries";
-import { media, srcSet, fallbackSrc } from "@/lib/media";
+import { srcSet, fallbackSrc } from "@/lib/media";
 import { formatDateCn } from "@/lib/color";
 
 export default function WallpaperCard({

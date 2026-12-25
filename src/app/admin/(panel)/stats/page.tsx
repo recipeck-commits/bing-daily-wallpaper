@@ -94,7 +94,7 @@ export default async function StatsPage() {
                   <tr key={t.id}>
                     <td className="tight">
                       <Link href={`/w/${t.date}`} target="_blank">
-                        <img className="athumb athumb--sm" src={media(t.file480)} alt="" />
+                        <img className="athumb athumb--sm" src={media(t.file480, t.updatedAt)} alt="" />
                       </Link>
                     </td>
                     <td>

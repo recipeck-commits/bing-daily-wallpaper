@@ -56,6 +56,7 @@ export default function ImageZoom({
         alt={alt}
         onClick={() => setOpen(true)}
         decoding="async"
+        fetchPriority="high"
       />
       <span className="detail__hover mono" style={{ pointerEvents: "none" }}>
         点击放大

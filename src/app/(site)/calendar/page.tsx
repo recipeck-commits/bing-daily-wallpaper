@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCalendar, listYears } from "@/lib/queries";
-import { media, srcSet } from "@/lib/media";
+import { srcSet, thumb } from "@/lib/media";
 import { termsOfMonth } from "@/lib/cn-day";
 import { Icon } from "@/components/Icons";
 import DayPlate from "@/components/DayPlate";
@@ -99,7 +99,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           return (
             <Link key={c.date} href={`/w/${c.date}`} className="cal__cell">
               <img
-                src={media(wp.file480)}
+                src={thumb(wp)}
                 srcSet={srcSet(wp)}
                 sizes="(max-width: 760px) 14vw, 13vw"
                 alt={wp.titleZh || wp.title || c.date}

@@ -1,6 +1,6 @@
 import { getSetting, type Settings } from "./settings";
 import { getToday, getWallpaperByDate } from "./queries";
-import { media } from "./media";
+import { bigSrc } from "./media";
 
 export interface Background {
   kind: "image" | "color";
@@ -37,7 +37,7 @@ export function resolveBackground(s?: Settings): Background | null {
   if (!wp) return { kind: "color", color: val("bg_color", "#08090B") || "#08090B", blur, dim, fixed };
   return {
     kind: "image",
-    src: media(wp.file1920 || wp.file1280 || wp.file480),
+    src: bigSrc(wp),
     blur,
     dim,
     fixed,

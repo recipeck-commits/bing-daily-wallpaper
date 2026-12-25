@@ -143,7 +143,7 @@ export default async function EditWallpaperPage({
               <div className="acard__body">
                 <div className="apreview">
                   <img
-                    src={media(wp.file1280 || wp.file1920)}
+                    src={media(wp.file1280 || wp.file1920, wp.updatedAt)}
                     srcSet={srcSet(wp)}
                     sizes="(max-width: 900px) 100vw, 640px"
                     alt={wp.titleZh || ""}

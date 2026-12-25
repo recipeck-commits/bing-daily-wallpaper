@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getToday, getLatest, listWallpapers, listTags, listYears } from "@/lib/queries";
 import { accentFrom, formatDateCn, formatBytes, shortDate } from "@/lib/color";
-import { media, srcSet, fallbackSrc } from "@/lib/media";
+import { srcSet, fallbackSrc, thumb } from "@/lib/media";
 import { Icon } from "@/components/Icons";
 import WallpaperCard from "@/components/WallpaperCard";
 import CopyLink from "@/components/CopyLink";
@@ -121,7 +121,7 @@ export default function HomePage() {
               {strip.map((wp) => (
                 <Link key={wp.id} href={`/w/${wp.date}`} className="strip__item">
                   <img
-                    src={media(wp.file480)}
+                    src={thumb(wp)}
                     srcSet={srcSet(wp)}
                     sizes="(max-width: 760px) 50vw, 14vw"
                     alt={wp.titleZh || wp.title || wp.date}

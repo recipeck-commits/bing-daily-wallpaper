@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { getToday } from "@/lib/queries";
-import { media } from "@/lib/media";
+import { bigSrc } from "@/lib/media";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = { title: "登录 · 今日之图后台" };
@@ -23,7 +23,7 @@ export default async function LoginPage({
       <aside className="alogin__art">
         {today ? (
           <img
-            src={media(today.file1920 || today.file1280 || today.file480)}
+            src={bigSrc(today)}
             alt={today.title || "今日壁纸"}
           />
         ) : null}

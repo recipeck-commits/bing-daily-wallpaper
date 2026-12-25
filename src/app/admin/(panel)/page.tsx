@@ -191,7 +191,7 @@ export default async function DashboardPage() {
                     style={{ display: "block", borderRadius: 8, overflow: "hidden", border: "1px solid var(--a-line)" }}
                   >
                     <img
-                      src={media(today.file1280 || today.file1920 || today.file480)}
+                      src={media(today.file1280 || today.file1920 || today.file480, today.updatedAt)}
                       alt={today.title || ""}
                       style={{ width: "100%", display: "block", aspectRatio: "16/9", objectFit: "cover" }}
                     />

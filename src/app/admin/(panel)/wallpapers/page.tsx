@@ -57,7 +57,7 @@ export default async function WallpapersPage({ searchParams }: { searchParams: P
     mkt: w.mkt,
     title: w.titleZh || w.title || "",
     place: [w.location, w.country].filter(Boolean).join(" · "),
-    thumb: media(w.file480 || w.file1280 || w.file1920),
+    thumb: media(w.file480 || w.file1280 || w.file1920, w.updatedAt),
     status: w.status,
     featured: w.featured ? 1 : 0,
     views: w.views,
