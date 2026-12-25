@@ -102,6 +102,10 @@ export interface RemoteInfo {
   /** 比本机版本新的提交（最新在前）；null = 本机版本不在最近 N 条里，无法精确比对 */
   behind?: RemoteCommit[] | null;
   note?: string;
+  /** 本次结果来自缓存（没有真正请求 GitHub） */
+  cached?: boolean;
+  /** 缓存时间（ISO） */
+  cachedAt?: string;
 }
 
 const HEADERS_BASE = {
@@ -145,9 +149,16 @@ export async function checkRemote(repo: string, localSha: string, token = ""): P
     if (res.status === 404) {
       return { ok: false, repo: slug, error: "GitHub 上找不到这个仓库（私有库需要填令牌）" };
     }
+    if (res.status === 403) {
+      return {
+        ok: false,
+        repo: slug,
+        error:
+          "GitHub 返回 403。匿名访问每小时只有 60 次额度，刚才刷太勤了；等几分钟、或在右下角填一个只读令牌即可解除限制",
+      };
+    }
     if (!res.ok) {
-      const tip = res.status === 403 ? "，可能是 API 限流，稍后再试" : "";
-      return { ok: false, repo: slug, error: `GitHub 返回 ${res.status}${tip}` };
+      return { ok: false, repo: slug, error: `GitHub 返回 ${res.status}` };
     }
     const list = (await res.json()) as any[];
     if (!Array.isArray(list) || list.length === 0) {
@@ -190,4 +201,26 @@ export async function checkRemote(repo: string, localSha: string, token = ""): P
       error: timeout ? "连不上 GitHub（12 秒超时），稍后再试" : `请求失败：${e?.message ?? e}`,
     };
   }
+}
+
+/* ---------------- 带缓存的外层封装 ---------------- */
+
+// 升级页在构建期间每 5 秒自刷新一次，如果每次都打 GitHub API，匿名 60 次/小时一刷就没了。
+// 这里在进程内缓存成功结果 3 分钟；失败不缓存（限流恢复后能立刻好）。
+let cache: { at: number; key: string; info: RemoteInfo } | null = null;
+
+export async function checkRemoteCached(
+  repo: string,
+  localSha: string,
+  token = "",
+  ttlSec = 180,
+  fresh = false,
+): Promise<RemoteInfo> {
+  const key = `${repo}|${localSha}|${token ? "t" : "a"}`;
+  if (!fresh && cache && cache.key === key && Date.now() - cache.at < ttlSec * 1000) {
+    return { ...cache.info, cached: true, cachedAt: new Date(cache.at).toISOString() };
+  }
+  const info = await checkRemote(repo, localSha, token);
+  if (info.ok) cache = { at: Date.now(), key, info };
+  return info;
 }

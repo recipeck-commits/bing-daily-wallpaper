@@ -7,7 +7,7 @@ import { getCurrentUser, can } from "@/lib/auth";
 import { NoAccess } from "@/components/admin/RoleGate";
 import { getSettings } from "@/lib/settings";
 import { appVersion } from "@/lib/version";
-import { DEFAULT_GIT_REPO, checkRemote, heartbeatAge, pendingRequest, readLog, readStatus, readToken } from "@/lib/upgrade";
+import { DEFAULT_GIT_REPO, checkRemoteCached, heartbeatAge, pendingRequest, readLog, readStatus, readToken } from "@/lib/upgrade";
 import { requestUpgrade, saveUpgradeSettings, takeFlash } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -37,16 +37,22 @@ function cst(iso?: string, len = 16) {
   return new Date(t + 8 * 3600 * 1000).toISOString().replace("T", " ").slice(0, len);
 }
 
-export default async function UpgradePage() {
+export default async function UpgradePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const me = await getCurrentUser();
   if (!me) redirect("/admin/login");
   if (!can(me.role, "OWNER")) return <NoAccess need="OWNER" role={me.role} />;
 
+  const sp = await searchParams;
+  const fresh = sp.fresh === "1";
   const settings = getSettings();
   const repo = settings.git_repo || DEFAULT_GIT_REPO;
   const ver = appVersion();
   const tokenSaved = Boolean(readToken());
-  const info = await checkRemote(repo, ver.sha, readToken());
+  const info = await checkRemoteCached(repo, ver.sha, readToken(), 180, fresh);
   const st = readStatus();
   const hb = heartbeatAge();
   const pending = pendingRequest();
@@ -129,7 +135,18 @@ export default async function UpgradePage() {
           <div className="acard">
             <div className="acard__head">
               <h3>GitHub main</h3>
-              <span className="muted">{info.ok ? "已连通" : "检测失败"}</span>
+              <span className="muted">
+                {info.cached ? (
+                  <>
+                    缓存于 {cst(info.cachedAt, 16).slice(11)} ·{" "}
+                    <a href="/admin/upgrade?fresh=1">重新检测</a>
+                  </>
+                ) : info.ok ? (
+                  "刚检测"
+                ) : (
+                  "检测失败"
+                )}
+              </span>
             </div>
             <div className="acard__body">
               {info.ok ? (
