@@ -70,6 +70,18 @@ run_upgrade() {
   bt=$(now)
   log "新版本 $sha（$bt）"
 
+  # 本脚本以 root 跑（要访问 docker.sock），reset 出来的文件会变成 root 所有；
+  # 把仓库文件和 .git 的属主改回目录属主，用户以后还能在服务器上直接用 git。
+  uid=$(stat -c %u "$REPO_DIR" 2>/dev/null || echo "")
+  gid=$(stat -c %g "$REPO_DIR" 2>/dev/null || echo "")
+  if [ -n "$uid" ] && [ "$uid" != "0" ]; then
+    git -c safe.directory='*' ls-files -z 2>/dev/null | xargs -0 chown "$uid:$gid" 2>/dev/null || true
+    git -c safe.directory='*' ls-files 2>/dev/null | cut -d/ -f1 | sort -u | while read -r p; do
+      [ "$p" = "data" ] || chown "$uid:$gid" "$p" 2>/dev/null || true
+    done
+    chown -R "$uid:$gid" .git 2>/dev/null || true
+  fi
+
   status building "build" "新版本 $sha，正在构建镜像（约 2–4 分钟）" "$sha"
   if ! GIT_SHA="$sha" BUILD_TIME="$bt" docker compose -p "$PROJECT" -f "$REPO_DIR/docker-compose.yml" \
       up -d --build "$SERVICE" >>"$LOG" 2>&1; then
