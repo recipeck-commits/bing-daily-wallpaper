@@ -57,8 +57,20 @@ run_upgrade() {
     remote="origin"
   fi
 
-  if ! git -c safe.directory='*' fetch --prune "$remote" main >>"$LOG" 2>&1; then
-    finish failed "fetch" "git fetch 失败：$(tail40)"
+  ok=0
+  i=0
+  while [ "$i" -lt 4 ]; do
+    i=$((i + 1))
+    if git -c safe.directory='*' -c http.version=HTTP/1.1 fetch --prune "$remote" main >>"$LOG" 2>&1; then
+      ok=1
+      break
+    fi
+    log "fetch 第 $i 次失败，5 秒后重试"
+    status running "fetch" "GitHub 连接失败，第 $i 次重试中…"
+    sleep 5
+  done
+  if [ "$ok" != "1" ]; then
+    finish failed "fetch" "git fetch 连续 4 次失败：$(tail40)"
     return
   fi
   if ! git -c safe.directory='*' reset --hard FETCH_HEAD >>"$LOG" 2>&1; then
