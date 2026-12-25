@@ -84,8 +84,9 @@ export default async function UpgradePage({
           <div className="aflash aflash--ok" style={{ background: "#fff6ec", borderColor: "#f3dcc0", color: "#8a5a1f" }}>
             <b>升级执行器没有心跳。</b>
             <span style={{ marginLeft: 8 }}>
-              说明 <code>bing-upgrader</code> 容器没跑起来，点按钮不会有任何反应。在服务器上执行
-              <code> docker compose -p img up -d upgrader </code>后再回来看。
+              点按钮不会有任何反应。Docker 部署就在服务器执行
+              <code> docker compose -p img up -d upgrader </code>再回来看；systemd 裸机部署（比如 InstaBox）没有这个容器，直接在服务器跑
+              <code> bash scripts/upgrade-systemd.sh </code>即可。
             </span>
           </div>
         ) : hb > 30 ? (
