@@ -375,6 +375,8 @@ git fetch origin main && git reset --hard FETCH_HEAD
 
 **已知代价**：重建镜像期间本站会中断 1–3 分钟（容器被 recreate），升级页在中断瞬间可能打不开，重连后状态和日志都在。
 
+**改 `scripts/upgrader.sh` 本身**：它会发现自己的 md5 变了就 `exec` 重启自己，所以改完 push 再点升级，新逻辑随后自动生效；实在卡住就在服务器上 `docker compose -p img up -d upgrader` 手动重启这个容器。
+
 ---
 
 壁纸版权归原作者所有，本项目仅做个人归档与非商业欣赏使用。数据来自 Bing 每日壁纸。

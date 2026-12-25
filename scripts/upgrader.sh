@@ -111,8 +111,18 @@ run_upgrade() {
 log "upgrader 启动：仓库 $REPO_DIR / 项目 $PROJECT / 服务 $SERVICE"
 status idle "idle" "空闲，等待后台点击升级"
 
+# 本脚本自己也可能被升级（git reset 会覆盖它）。记下启动时的指纹，
+# 一旦发现磁盘上的脚本变了就 exec 重启自己，换上新逻辑。
+SELF="$0"
+SELF_SUM=$(md5sum "$SELF" 2>/dev/null | cut -d' ' -f1)
+
 while true; do
   touch "$HEARTBEAT"
+  cur=$(md5sum "$SELF" 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$cur" ] && [ "$cur" != "$SELF_SUM" ]; then
+    log "执行器脚本已更新，重启自己"
+    exec sh "$SELF"
+  fi
   if [ -f "$REQUEST" ]; then
     mv "$REQUEST" "$DATA/running.json" 2>/dev/null && {
       : >"$LOG"

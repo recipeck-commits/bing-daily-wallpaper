@@ -104,7 +104,7 @@ export default async function UpgradePage() {
                   </tr>
                   <tr>
                     <td className="faint">构建时间</td>
-                    <td className="mono">{ver.buildTime === "unknown" ? "—" : ver.buildTime.replace("T", " ")}</td>
+                    <td className="mono">{ver.buildTime === "unknown" ? "—" : ver.buildTime.replace("T", " ").slice(0, 19)}</td>
                   </tr>
                   <tr>
                     <td className="faint">仓库</td>
