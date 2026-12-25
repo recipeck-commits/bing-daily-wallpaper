@@ -377,6 +377,10 @@ git fetch origin main && git reset --hard FETCH_HEAD
 
 **改 `scripts/upgrader.sh` 本身**：它会发现自己的 md5 变了就 `exec` 重启自己，所以改完 push 再点升级，新逻辑随后自动生效；实在卡住就在服务器上 `docker compose -p img up -d upgrader` 手动重启这个容器。
 
+**别再用的老流程**：`deploy-nas.ps1` / `deploy-nas.bat` 那套 `robocopy C:\bw\app Z:\img` 是 git 之前的同步方式。现在服务器目录是 git 仓库，`robocopy` 会把本地文件盖进去、把工作区弄脏，下一次后台升级又被 `git reset --hard` 无声改回去——容易误以为"改动没生效"。日常改动只走 `git push` + 后台点升级；只有在完全连不上 GitHub 时才临时用一次 `deploy-nas.ps1`。
+
+**GitHub 限流**：匿名访问 API 每小时 60 次，检测结果在进程内缓存 3 分钟，升级期间的自刷新不会重复打。如果看到「GitHub 返回 403」，等几分钟，或者在升级页右下角填一个只读令牌（`ghp_…` / `github_pat_…`），额度变成 5000 次/小时，顺带也支持私有仓库。
+
 ---
 
 壁纸版权归原作者所有，本项目仅做个人归档与非商业欣赏使用。数据来自 Bing 每日壁纸。
