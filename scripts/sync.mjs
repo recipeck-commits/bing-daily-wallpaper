@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { fetchBuffer, listArchive, listArchiveRange, normalizeDate, parseCopyright, dateFromStart, processImage } from "./lib/imaging.mjs";
+import { fetchBuffer, listArchive, listArchiveRange, normalizeDate, parseCopyright, dateFromStart, processImage, shiftDate } from "./lib/imaging.mjs";
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require("node:sqlite");
@@ -142,9 +142,16 @@ function attachTag(wallpaperId, name) {
 
 /* ---------------- 主流程 ---------------- */
 
-/** 统一两种来源：必应官方归档（urlbase 拼链接）/ 历史归档（直接给好直链） */
+/** 统一两种来源：必应官方归档（startdate/enddate + urlbase）/ 历史归档（直接给好直链 + date） */
 function dateOf(img) {
-  return normalizeDate(img?.date) || dateFromStart(img?.startdate);
+  // 历史归档：datetime 就是「这一天挂的是这张图」
+  const d = normalizeDate(img?.date);
+  if (d) return d;
+  // 必应官方：用 enddate（这张图覆盖到的日期，也就是今天该挂哪张），缺失时退回 startdate+1
+  const end = dateFromStart(img?.enddate);
+  if (end) return end;
+  const start = dateFromStart(img?.startdate);
+  return start ? shiftDate(start, 1) : null;
 }
 
 function candidatesOf(img) {

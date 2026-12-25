@@ -178,11 +178,10 @@ export async function listArchiveRange(mkt, from, to) {
         continue;
       }
       for (const r of rows) {
-        const raw = normalizeDate(r?.datetime);
-        if (!raw) continue;
-        // 该归档按「必应的 enddate」标注（比官方 startdate 晚一天，实测 2026-12-17 的图它记成 12-18），
-        // 本站一律用 startdate 作为日期键，这里统一减一天对齐。
-        const d = shiftDate(raw, -1);
+        // 该归档的 datetime 用的是「这张图覆盖的那一天」，等价于必应官方的 enddate，
+        // 也是本站的日期键（今天首页上挂的那张，日期就是今天）。
+        const d = normalizeDate(r?.datetime);
+        if (!d) continue;
         if (!oldest || d < oldest) oldest = d;
         if (from && d < from) continue;
         if (to && d > to) continue;
